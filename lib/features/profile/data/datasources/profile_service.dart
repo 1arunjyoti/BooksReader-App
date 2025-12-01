@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
 import '../../domain/entities/reading_goal.dart';
@@ -27,8 +28,8 @@ class ProfileService {
             'analytics_stats', // Cancel previous request if new one comes
       );
 
-      // Parse response
-      final statsModel = AnalyticsStatsModel.fromJson(response.data);
+      // Parse response in background isolate
+      final statsModel = await compute(_parseAnalyticsStats, response.data);
 
       // Convert to domain entity
       return statsModel.toAnalyticsStats();
@@ -54,8 +55,8 @@ class ProfileService {
             'reading_sessions', // Cancel previous request if new one comes
       );
 
-      // Parse response
-      final statsModel = AnalyticsStatsModel.fromJson(response.data);
+      // Parse response in background isolate
+      final statsModel = await compute(_parseAnalyticsStats, response.data);
 
       // Convert chart data to ReadingSession models
       final sessions = statsModel.toReadingSessions();
@@ -97,12 +98,8 @@ class ProfileService {
         cancelTag: 'reading_goals', // Deduplicate goal requests
       );
 
-      // Parse response (array of goals)
-      final goalsData = response.data as List<dynamic>;
-
-      return goalsData
-          .map((goalJson) => ReadingGoalModel.fromJson(goalJson))
-          .toList();
+      // Parse response (array of goals) in background isolate
+      return await compute(_parseReadingGoals, response.data);
     } catch (e) {
       throw Exception('Failed to fetch reading goals: ${e.toString()}');
     }
@@ -182,5 +179,46 @@ class ProfileService {
     } catch (e) {
       throw Exception('Failed to delete reading goal: $e');
     }
+  }
+
+  /// Record a reading session
+  ///
+  /// Endpoint: POST /analytics/session
+  Future<void> recordSession({
+    required String bookId,
+    required Duration duration,
+    required int pagesRead,
+    required DateTime date,
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        ApiEndpoints.analyticsSession,
+        data: {
+          'bookId': bookId,
+          'duration': duration.inSeconds,
+          'pagesRead': pagesRead,
+          'date': date.toIso8601String(),
+        },
+      );
+
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw Exception('Failed to record session: ${response.data}');
+      }
+    } catch (e) {
+      throw Exception('Failed to record session: $e');
+    }
+  }
+
+  /// Static method for parsing analytics stats in isolate
+  static AnalyticsStatsModel _parseAnalyticsStats(dynamic data) {
+    return AnalyticsStatsModel.fromJson(data);
+  }
+
+  /// Static method for parsing reading goals in isolate
+  static List<ReadingGoalModel> _parseReadingGoals(dynamic data) {
+    final goalsData = data as List<dynamic>;
+    return goalsData
+        .map((goalJson) => ReadingGoalModel.fromJson(goalJson))
+        .toList();
   }
 }

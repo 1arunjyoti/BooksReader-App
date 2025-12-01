@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../domain/entities/collection.dart';
 import '../providers/collections_provider.dart';
@@ -15,6 +16,18 @@ class CollectionsPage extends ConsumerStatefulWidget {
 class _CollectionsPageState extends ConsumerState<CollectionsPage> {
   final TextEditingController _newCollectionController =
       TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Load collections when page is initialized
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = ref.read(collectionsProvider);
+      if (!state.isInitialized) {
+        ref.read(collectionsProvider.notifier).loadCollections();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -288,12 +301,9 @@ class _CollectionCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          // TODO: Navigate to collection detail page
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Opening collection: ${collection.name}'),
-              duration: const Duration(seconds: 1),
-            ),
+          context.push(
+            '/collection-details/${collection.id}',
+            extra: collection,
           );
         },
         child: Padding(

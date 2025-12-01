@@ -61,9 +61,20 @@ final userEmailProvider = Provider<String>((ref) {
 
     final dynamic clerkUser = user;
 
+    // Try primary email
     try {
       final email = clerkUser.primaryEmailAddress?.emailAddress;
       if (email != null) return email as String;
+    } catch (_) {}
+
+    // Try email addresses list
+    try {
+      final emailAddresses = clerkUser.emailAddresses as List<dynamic>;
+      if (emailAddresses.isNotEmpty) {
+        final firstEmail = emailAddresses.first;
+        final email = firstEmail.emailAddress;
+        if (email != null) return email as String;
+      }
     } catch (_) {}
 
     return '';

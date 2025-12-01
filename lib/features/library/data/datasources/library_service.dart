@@ -15,119 +15,101 @@ class LibraryService {
   Future<List<BookModel>> getBooks() async {
     try {
       final response = await _apiClient.get(ApiEndpoints.books);
-
-      // Parse response - server returns { "books": [...] }
       final data = response.data;
-      if (data is Map<String, dynamic>) {
-        if (kDebugMode) {
-          print('📚 LibraryService: Response is Map. Keys: ${data.keys}');
-        }
-        if (data.containsKey('books')) {
-          if (kDebugMode) {
-            print(
-              '📚 LibraryService: Found "books" key. Length: ${(data['books'] as List).length}',
-            );
-          }
-        } else {
-          if (kDebugMode) {
-            print('⚠️ LibraryService: "books" key MISSING');
-          }
-        }
-      } else {
-        if (kDebugMode) {
-          print('📚 LibraryService: Response is ${data.runtimeType}');
-        }
-      }
 
-      final booksJson = data is Map<String, dynamic>
-          ? (data['books'] as List<dynamic>?)
-          : (data as List<dynamic>?);
-
-      if (booksJson == null) {
-        if (kDebugMode) {
-          print('⚠️ LibraryService: booksJson is NULL');
-        }
-        return [];
-      }
-
-      final books = <BookModel>[];
-      for (final item in booksJson) {
-        try {
-          if (item is! Map<String, dynamic>) {
-            if (kDebugMode) {
-              print('⚠️ LibraryService: Skipping non-map item: $item');
-            }
-            continue;
-          }
-
-          final json = Map<String, dynamic>.from(item);
-
-          // Patch missing fileType if needed
-          if (json['fileType'] == null) {
-            if (json['fileName'] != null) {
-              final fileName = json['fileName'] as String;
-              final ext = fileName.split('.').last;
-              json['fileType'] = ext;
-              if (kDebugMode) {
-                print(
-                  '🔧 LibraryService: Patched fileType for "${json['title']}" -> $ext',
-                );
-              }
-            } else {
-              // Fallback if both fileType and fileName are missing
-              json['fileType'] = 'unknown';
-              if (kDebugMode) {
-                print(
-                  '⚠️ LibraryService: No fileType/fileName for "${json['title']}". Defaulting to "unknown"',
-                );
-              }
-            }
-          }
-
-          // Patch missing author if needed
-          if (json['author'] == null) {
-            json['author'] = 'Unknown Author';
-            if (kDebugMode) {
-              print(
-                '🔧 LibraryService: Patched author for "${json['title']}" -> Unknown Author',
-              );
-            }
-          }
-
-          // Map fileUrl to assetPath if assetPath is missing
-          if (json['assetPath'] == null && json['fileUrl'] != null) {
-            json['assetPath'] = json['fileUrl'];
-            if (kDebugMode) {
-              print(
-                '🔧 LibraryService: Mapped fileUrl to assetPath for "${json['title']}"',
-              );
-            }
-          }
-
-          books.add(BookModel.fromJson(json));
-        } catch (e) {
-          if (kDebugMode) {
-            print('❌ LibraryService: Failed to parse book: $item');
-          }
-          if (kDebugMode) {
-            print('   Error: $e');
-          }
-          // Continue to next book instead of failing everything
-        }
-      }
-
-      if (kDebugMode) {
-        print(
-          '✅ LibraryService: Parsed ${books.length} books (skipped ${booksJson.length - books.length})',
-        );
-      }
-      return books;
+      // Offload parsing to a background isolate
+      return await compute(_parseBooks, data);
     } catch (e) {
       if (kDebugMode) {
         print('❌ LibraryService Error: $e');
       }
-      // Log error and return empty list or rethrow
-      // For now, rethrow to let error handling happen upstream
+      rethrow;
+    }
+  }
+
+  /// Static method for compute
+  static List<BookModel> _parseBooks(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      if (data.containsKey('books')) {
+        // data['books'] is the list
+      }
+    }
+
+    final booksJson = data is Map<String, dynamic>
+        ? (data['books'] as List<dynamic>?)
+        : (data as List<dynamic>?);
+
+    if (booksJson == null) {
+      return [];
+    }
+
+    final books = <BookModel>[];
+    for (final item in booksJson) {
+      try {
+        if (item is! Map<String, dynamic>) continue;
+
+        final json = Map<String, dynamic>.from(item);
+
+        // Patch missing fileType if needed
+        if (json['fileType'] == null) {
+          if (json['fileName'] != null) {
+            final fileName = json['fileName'] as String;
+            final ext = fileName.split('.').last;
+            json['fileType'] = ext;
+          } else {
+            json['fileType'] = 'unknown';
+          }
+        }
+
+        // Patch missing author if needed
+        if (json['author'] == null) {
+          json['author'] = 'Unknown Author';
+        }
+
+        // Map fileUrl to assetPath if assetPath is missing
+        if (json['assetPath'] == null && json['fileUrl'] != null) {
+          json['assetPath'] = json['fileUrl'];
+        }
+
+        books.add(BookModel.fromJson(json));
+      } catch (e) {
+        // Skip invalid books
+        continue;
+      }
+    }
+    return books;
+  }
+
+  Future<BookModel> updateBook(String id, Map<String, dynamic> data) async {
+    try {
+      final response = await _apiClient.patch(
+        '${ApiEndpoints.books}/$id',
+        data: data,
+      );
+      return BookModel.fromJson(response.data['book']);
+    } catch (e) {
+      if (kDebugMode) {
+        print('❌ LibraryService Update Error: $e');
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> deleteBook(String id) async {
+    try {
+      await _apiClient.delete('${ApiEndpoints.books}/$id');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<String> getPresignedUrl(String id) async {
+    try {
+      final response = await _apiClient.get(
+        '${ApiEndpoints.books}/$id/presigned-url',
+      );
+      return response.data['presignedUrl'];
+    } catch (e) {
       rethrow;
     }
   }

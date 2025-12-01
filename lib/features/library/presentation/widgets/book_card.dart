@@ -1,18 +1,21 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../domain/entities/book.dart';
+import '../providers/library_provider.dart';
 import 'add_to_collection_dialog.dart';
-// import '../../../../core/utils/image_cache_manager.dart';
+import 'edit_book_dialog.dart';
 
-class BookCard extends StatelessWidget {
+class BookCard extends ConsumerWidget {
   final Book book;
 
   const BookCard({super.key, required this.book});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
@@ -40,13 +43,10 @@ class BookCard extends StatelessWidget {
                   CachedNetworkImage(
                     imageUrl: book.coverUrl ?? '',
                     fit: BoxFit.cover,
-                    // Memory cache constraints for better performance
                     memCacheWidth: 400,
                     memCacheHeight: 600,
                     maxWidthDiskCache: 800,
                     maxHeightDiskCache: 1200,
-                    // Using default cache manager for now
-                    // cacheManager: BookCoverCacheManager.instance,
                     placeholder: (context, url) => Container(
                       color: Theme.of(
                         context,
@@ -106,9 +106,26 @@ class BookCard extends StatelessWidget {
                         ),
                         offset: const Offset(0, 40),
                         onSelected: (value) {
-                          _handleMenuAction(context, value, book);
+                          _handleMenuAction(context, ref, value, book);
                         },
                         itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  'Edit',
+                                  style: GoogleFonts.inter(fontSize: 14),
+                                ),
+                              ],
+                            ),
+                          ),
                           PopupMenuItem(
                             value: 'download',
                             child: Row(
@@ -130,7 +147,7 @@ class BookCard extends StatelessWidget {
                             value: 'mark_read',
                             child: Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.check_circle_outline,
                                   size: 20,
                                   color: Colors.green,
@@ -147,7 +164,7 @@ class BookCard extends StatelessWidget {
                             value: 'add_collection',
                             child: Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.bookmark_add_outlined,
                                   size: 20,
                                   color: Colors.amber,
@@ -225,29 +242,52 @@ class BookCard extends StatelessWidget {
     );
   }
 
-  static void _handleMenuAction(
+  void _handleMenuAction(
     BuildContext context,
+    WidgetRef ref,
     String action,
     Book book,
-  ) {
+  ) async {
+    final notifier = ref.read(libraryProvider.notifier);
     switch (action) {
+      case 'edit':
+        showDialog(
+          context: context,
+          builder: (context) => EditBookDialog(book: book),
+        );
+        break;
       case 'download':
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Downloading "${book.title}"...'),
-            duration: const Duration(seconds: 2),
-          ),
+          SnackBar(content: Text('Preparing download for "${book.title}"...')),
         );
-        // TODO: Implement download functionality
+        try {
+          final url = await notifier.getDownloadUrl(book.id);
+          if (url != null) {
+            final uri = Uri.parse(url);
+            if (await canLaunchUrl(uri)) {
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            } else {
+              throw 'Could not launch $url';
+            }
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Download failed: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
         break;
       case 'mark_read':
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Marked "${book.title}" as read'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-        // TODO: Implement mark as read functionality
+        await notifier.updateBook(book.id, {'status': 'read'});
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Marked "${book.title}" as read')),
+          );
+        }
         break;
       case 'add_collection':
         showDialog(
@@ -257,12 +297,12 @@ class BookCard extends StatelessWidget {
         );
         break;
       case 'delete':
-        _showDeleteConfirmation(context, book);
+        _showDeleteConfirmation(context, ref, book);
         break;
     }
   }
 
-  static void _showDeleteConfirmation(BuildContext context, Book book) {
+  void _showDeleteConfirmation(BuildContext context, WidgetRef ref, Book book) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -274,15 +314,25 @@ class BookCard extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Deleted "${book.title}"'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-              // TODO: Implement delete functionality
+              try {
+                await ref.read(libraryProvider.notifier).deleteBook(book.id);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Deleted "${book.title}"')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Delete failed: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),

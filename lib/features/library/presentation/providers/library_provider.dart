@@ -314,6 +314,60 @@ class LibraryNotifier extends Notifier<LibraryState> {
     );
   }
 
+  /// Update book metadata
+  Future<void> updateBook(String id, Map<String, dynamic> data) async {
+    final repository = ref.read(libraryRepositoryProvider);
+    final result = await repository.updateBook(id, data);
+    result.fold(
+      (failure) {
+        state = state.copyWith(error: failure.message);
+      },
+      (updatedBook) {
+        final updatedBooks = state.books.map((book) {
+          return book.id == id ? updatedBook : book;
+        }).toList();
+
+        state = state.copyWith(
+          books: updatedBooks,
+          filteredBooks: _filterBooks(
+            updatedBooks,
+            state.searchQuery,
+            state.statusFilter,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Delete a book
+  Future<void> deleteBook(String id) async {
+    final repository = ref.read(libraryRepositoryProvider);
+    final result = await repository.deleteBook(id);
+    result.fold((failure) => state = state.copyWith(error: failure.message), (
+      _,
+    ) {
+      final updatedBooks = state.books.where((b) => b.id != id).toList();
+      state = state.copyWith(
+        books: updatedBooks,
+        filteredBooks: _filterBooks(
+          updatedBooks,
+          state.searchQuery,
+          state.statusFilter,
+        ),
+      );
+    });
+  }
+
+  /// Get download URL
+  Future<String?> getDownloadUrl(String id) async {
+    final repository = ref.read(libraryRepositoryProvider);
+    final result = await repository.getPresignedUrl(id);
+    return result.fold((failure) {
+      state = state.copyWith(error: failure.message);
+      return null;
+    }, (url) => url);
+  }
+
   /// Pick and upload a file
   Future<void> pickAndUploadFile(BuildContext context) async {
     try {

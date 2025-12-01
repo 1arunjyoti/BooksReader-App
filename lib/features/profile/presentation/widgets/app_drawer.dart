@@ -105,6 +105,15 @@ class AppDrawer extends ConsumerWidget {
                     },
                   ),
                   _DrawerItem(
+                    icon: Icons.emoji_events,
+                    label: 'Achievements',
+                    isSelected: currentPath == '/achievements',
+                    onTap: () {
+                      context.pop();
+                      context.go('/achievements');
+                    },
+                  ),
+                  _DrawerItem(
                     icon: Icons.flag,
                     label: 'Goals',
                     isSelected: currentPath == '/goals',

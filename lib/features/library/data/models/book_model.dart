@@ -16,8 +16,13 @@ class BookModel extends Book {
     super.assetPath,
   });
 
-  factory BookModel.fromJson(Map<String, dynamic> json) =>
-      _$BookModelFromJson(json);
+  factory BookModel.fromJson(Map<String, dynamic> json) {
+    final modifiedJson = Map<String, dynamic>.from(json);
+    if (modifiedJson['author'] == null) {
+      modifiedJson['author'] = 'Unknown Author';
+    }
+    return _$BookModelFromJson(modifiedJson);
+  }
 
   Map<String, dynamic> toJson() => _$BookModelToJson(this);
 }

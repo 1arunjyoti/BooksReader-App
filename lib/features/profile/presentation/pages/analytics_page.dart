@@ -79,104 +79,214 @@ class AnalyticsPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Reading Activity',
-                    style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).textTheme.titleLarge?.color,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
                   // Time Range Selector
-                  Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 15,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: SegmentedButton<TimeRange>(
-                      style: ButtonStyle(
-                        backgroundColor: WidgetStateProperty.resolveWith<Color>(
-                          (Set<WidgetState> states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return Theme.of(context).colorScheme.primary;
-                            }
-                            return Colors.transparent;
-                          },
-                        ),
-                        elevation: WidgetStateProperty.resolveWith<double>((
-                          Set<WidgetState> states,
-                        ) {
-                          if (states.contains(WidgetState.selected)) {
-                            return 2;
-                          }
-                          return 0;
-                        }),
-                        shape: WidgetStateProperty.all(
-                          RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                  Center(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 15,
+                            offset: const Offset(0, 8),
                           ),
-                        ),
-                        padding: WidgetStateProperty.all(EdgeInsets.zero),
-                        visualDensity: VisualDensity.compact,
-                        side: WidgetStateProperty.all(BorderSide.none),
+                        ],
                       ),
-                      segments: const [
-                        ButtonSegment(
-                          value: TimeRange.week,
-                          label: Text('7D'),
-                          icon: Icon(Icons.calendar_view_week, size: 16),
+                      padding: const EdgeInsets.all(4),
+                      child: SegmentedButton<TimeRange>(
+                        style: ButtonStyle(
+                          backgroundColor:
+                              WidgetStateProperty.resolveWith<Color>((
+                                Set<WidgetState> states,
+                              ) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return Theme.of(context).colorScheme.primary;
+                                }
+                                return Colors.transparent;
+                              }),
+                          elevation: WidgetStateProperty.resolveWith<double>((
+                            Set<WidgetState> states,
+                          ) {
+                            if (states.contains(WidgetState.selected)) {
+                              return 2;
+                            }
+                            return 0;
+                          }),
+                          shape: WidgetStateProperty.all(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          padding: WidgetStateProperty.all(EdgeInsets.zero),
+                          visualDensity: VisualDensity.compact,
+                          side: WidgetStateProperty.all(BorderSide.none),
                         ),
-                        ButtonSegment(
-                          value: TimeRange.month,
-                          label: Text('30D'),
-                          icon: Icon(Icons.calendar_month, size: 16),
-                        ),
-                        ButtonSegment(
-                          value: TimeRange.year,
-                          label: Text('1Y'),
-                          icon: Icon(Icons.calendar_today, size: 16),
-                        ),
-                        ButtonSegment(
-                          value: TimeRange.all,
-                          label: Text('All'),
-                          icon: Icon(Icons.calendar_today, size: 16),
-                        ),
-                      ],
-                      selected: {state.timeRange},
-                      onSelectionChanged: (Set<TimeRange> newSelection) {
-                        notifier.setTimeRange(newSelection.first);
-                      },
+                        segments: const [
+                          ButtonSegment(
+                            value: TimeRange.week,
+                            label: Text('Week'),
+                          ),
+                          ButtonSegment(
+                            value: TimeRange.month,
+                            label: Text('Month'),
+                          ),
+                          ButtonSegment(
+                            value: TimeRange.year,
+                            label: Text('Year'),
+                          ),
+                          ButtonSegment(
+                            value: TimeRange.all,
+                            label: Text('All'),
+                          ),
+                        ],
+                        selected: {state.timeRange},
+                        onSelectionChanged: (Set<TimeRange> newSelection) {
+                          notifier.setTimeRange(newSelection.first);
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(height: 32),
 
-                  /* Reading Activity Chart */
-                  Container(
-                    height: 260,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
+                  // Stats Grid
+                  GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    childAspectRatio: 1.5,
+                    children: [
+                      _buildStatCard(
+                        context,
+                        'Books Finished',
+                        state.booksFinished.toString(),
+                        '${state.booksReading} currently reading',
+                        Icons.menu_book_rounded,
+                        Colors.blue,
+                      ),
+                      _buildStatCard(
+                        context,
+                        'Reading Time',
+                        '${(state.totalReadingTime / 3600).toStringAsFixed(1)}h',
+                        '${state.sessionsCount} reading sessions',
+                        Icons.timer_rounded,
+                        Colors.purple,
+                      ),
+                      _buildStatCard(
+                        context,
+                        'Pages Read',
+                        state.totalPagesRead.toString(),
+                        '~${state.readingSpeed.toStringAsFixed(1)} pages/hour',
+                        Icons.trending_up_rounded,
+                        Colors.green,
+                      ),
+                      _buildStatCard(
+                        context,
+                        'Current Streak',
+                        state.currentStreak.toString(),
+                        '${state.currentStreak} days in a row',
+                        Icons.local_fire_department_rounded,
+                        Colors.orange,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Charts
+                  // Daily Reading Time Chart
+                  _buildChartContainer(
+                    context,
+                    'Daily Reading Time',
+                    'Minutes spent reading per day',
+                    Icons.bar_chart,
+                    Colors.blue,
+                    LineChart(
+                      LineChartData(
+                        gridData: FlGridData(
+                          show: true,
+                          drawVerticalLine: false,
+                          horizontalInterval: 30,
+                          getDrawingHorizontalLine: (value) {
+                            return FlLine(
+                              color: Theme.of(
+                                context,
+                              ).dividerColor.withValues(alpha: 0.5),
+                              strokeWidth: 1,
+                            );
+                          },
                         ),
-                      ],
+                        titlesData: FlTitlesData(
+                          show: true,
+                          rightTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false),
+                          ),
+                          topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false),
+                          ),
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 30,
+                              interval: 1,
+                              getTitlesWidget: (value, meta) =>
+                                  _getBottomTitle(value, state),
+                            ),
+                          ),
+                          leftTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              interval: 30,
+                              getTitlesWidget: (value, meta) {
+                                return Text(
+                                  value.toInt().toString(),
+                                  style: GoogleFonts.inter(
+                                    color: Colors.grey[600],
+                                    fontSize: 10,
+                                  ),
+                                );
+                              },
+                              reservedSize: 30,
+                            ),
+                          ),
+                        ),
+                        borderData: FlBorderData(show: false),
+                        minX: 0,
+                        maxX: (state.sessions.length - 1).toDouble(),
+                        minY: 0,
+                        lineBarsData: [
+                          LineChartBarData(
+                            spots: state.sessions.asMap().entries.map((e) {
+                              return FlSpot(
+                                e.key.toDouble(),
+                                (e.value.durationSeconds / 60),
+                              );
+                            }).toList(),
+                            isCurved: true,
+                            color: Colors.blue,
+                            barWidth: 3,
+                            isStrokeCapRound: true,
+                            dotData: const FlDotData(show: false),
+                            belowBarData: BarAreaData(
+                              show: true,
+                              color: Colors.blue.withValues(alpha: 0.2),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: BarChart(
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Pages Per Day Chart
+                  _buildChartContainer(
+                    context,
+                    'Pages Per Day',
+                    'Number of pages read daily',
+                    Icons.calendar_today,
+                    Colors.orange,
+                    BarChart(
                       BarChartData(
                         alignment: BarChartAlignment.spaceAround,
                         maxY: _getMaxY(state),
@@ -239,7 +349,7 @@ class AnalyticsPage extends ConsumerWidget {
                             barRods: [
                               BarChartRodData(
                                 toY: entry.value.pagesRead.toDouble(),
-                                color: Theme.of(context).colorScheme.primary,
+                                color: Colors.orange,
                                 width: 12,
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(4),
@@ -251,93 +361,98 @@ class AnalyticsPage extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
 
-                  /* Statistics */
-                  Text(
-                    'Statistics',
-                    style: GoogleFonts.poppins(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).textTheme.titleLarge?.color,
+                  // Reading Activity Overview Chart
+                  _buildChartContainer(
+                    context,
+                    'Reading Activity Overview',
+                    'Combined view of reading time and pages',
+                    Icons.show_chart,
+                    Colors.purple,
+                    LineChart(
+                      LineChartData(
+                        gridData: FlGridData(show: false),
+                        titlesData: FlTitlesData(
+                          show: true,
+                          rightTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 40,
+                              getTitlesWidget: (value, meta) {
+                                return Text(
+                                  value.toInt().toString(),
+                                  style: GoogleFonts.inter(
+                                    color: Colors.green,
+                                    fontSize: 10,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false),
+                          ),
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 30,
+                              interval: 1,
+                              getTitlesWidget: (value, meta) =>
+                                  _getBottomTitle(value, state),
+                            ),
+                          ),
+                          leftTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 40,
+                              getTitlesWidget: (value, meta) {
+                                return Text(
+                                  value.toInt().toString(),
+                                  style: GoogleFonts.inter(
+                                    color: Colors.blue,
+                                    fontSize: 10,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        borderData: FlBorderData(show: false),
+                        minX: 0,
+                        maxX: (state.sessions.length - 1).toDouble(),
+                        lineBarsData: [
+                          // Minutes Line
+                          LineChartBarData(
+                            spots: state.sessions.asMap().entries.map((e) {
+                              return FlSpot(
+                                e.key.toDouble(),
+                                (e.value.durationSeconds / 60),
+                              );
+                            }).toList(),
+                            isCurved: true,
+                            color: Colors.blue,
+                            barWidth: 3,
+                            isStrokeCapRound: true,
+                            dotData: const FlDotData(show: true),
+                          ),
+                          // Pages Line
+                          LineChartBarData(
+                            spots: state.sessions.asMap().entries.map((e) {
+                              return FlSpot(
+                                e.key.toDouble(),
+                                e.value.pagesRead.toDouble(),
+                              );
+                            }).toList(),
+                            isCurved: true,
+                            color: Colors.green,
+                            barWidth: 3,
+                            isStrokeCapRound: true,
+                            dotData: const FlDotData(show: true),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // First Row - Pages and Time
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildStatCard(
-                          context,
-                          'Pages Read',
-                          state.totalPagesRead.toString(),
-                          Icons.menu_book_rounded,
-                          Colors.blue,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildStatCard(
-                          context,
-                          'Time Reading',
-                          '${(state.totalReadingTime / 3600).toStringAsFixed(1)}h',
-                          Icons.timer_rounded,
-                          Colors.orange,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Second Row - Books and Streak
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildStatCard(
-                          context,
-                          'Books Finished',
-                          state.booksFinished.toString(),
-                          Icons.check_circle_rounded,
-                          Colors.green,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildStatCard(
-                          context,
-                          'Current Streak',
-                          '${state.currentStreak} days',
-                          Icons.local_fire_department_rounded,
-                          Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Third Row - Reading Speed and Sessions
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildStatCard(
-                          context,
-                          'Reading Speed',
-                          '${state.readingSpeed.toStringAsFixed(1)} p/h',
-                          Icons.speed_rounded,
-                          Colors.purple,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildStatCard(
-                          context,
-                          'Sessions',
-                          state.sessionsCount.toString(),
-                          Icons.library_books_rounded,
-                          Colors.teal,
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -421,6 +536,7 @@ class AnalyticsPage extends ConsumerWidget {
     BuildContext context,
     String title,
     String value,
+    String subtext,
     IconData icon,
     Color color,
   ) {
@@ -439,16 +555,23 @@ class AnalyticsPage extends ConsumerWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.inter(
+                  color: Theme.of(context).textTheme.bodySmall?.color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Icon(icon, color: color, size: 20),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Text(
             value,
             style: GoogleFonts.poppins(
@@ -459,13 +582,78 @@ class AnalyticsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            title,
+            subtext,
             style: GoogleFonts.inter(
-              color: Theme.of(context).textTheme.bodySmall?.color,
-              fontSize: 13,
+              color: color,
+              fontSize: 11,
               fontWeight: FontWeight.w500,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChartContainer(
+    BuildContext context,
+    String title,
+    String subtitle,
+    IconData icon,
+    Color iconColor,
+    Widget chart,
+  ) {
+    return Container(
+      height: 350,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).textTheme.titleMedium?.color,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Expanded(child: chart),
         ],
       ),
     );

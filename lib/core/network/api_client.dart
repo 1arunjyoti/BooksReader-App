@@ -54,7 +54,7 @@ class ApiClient {
           // Get fresh token if provider is available
           if (_tokenProvider != null) {
             try {
-              final freshToken = await _tokenProvider();
+              final freshToken = await _tokenProvider!();
               if (freshToken != null) {
                 _token = freshToken;
               }
@@ -77,6 +77,80 @@ class ApiClient {
             }
           }
           return handler.next(options);
+        },
+        onResponse: (response, handler) async {
+          // Check for Clerk auth status headers
+          // The server might return 200 OK but with headers indicating auth failure
+          // x-clerk-auth-status: signed-out
+          // x-clerk-auth-reason: session-token-expired-refresh-non-eligible-no-refresh-cookie
+          final authStatus = response.headers.value('x-clerk-auth-status');
+          final authReason = response.headers.value('x-clerk-auth-reason');
+
+          if (authStatus == 'signed-out' ||
+              authReason == 'session-token-expired') {
+            if (kDebugMode) {
+              print(
+                '🔒 Clerk Auth Status: $authStatus, Reason: $authReason - Attempting refresh...',
+              );
+            }
+
+            // Attempt to refresh token
+            if (_tokenProvider != null) {
+              try {
+                final newToken = await _tokenProvider!();
+                if (newToken != null && newToken.isNotEmpty) {
+                  _token = newToken;
+
+                  if (kDebugMode) {
+                    print(
+                      '✅ Token refreshed successfully. Retrying request...',
+                    );
+                  }
+
+                  // Clone the request with new token
+                  final options = response.requestOptions;
+                  options.headers['Authorization'] = 'Bearer $newToken';
+
+                  // Retry the request
+                  try {
+                    final retryResponse = await _dio.fetch(options);
+                    return handler.resolve(retryResponse);
+                  } on DioException catch (e) {
+                    return handler.reject(e);
+                  }
+                } else {
+                  if (kDebugMode) {
+                    print('❌ Token refresh returned null/empty.');
+                  }
+                }
+              } catch (e) {
+                if (kDebugMode) {
+                  print('❌ Token refresh failed: $e');
+                }
+              }
+            }
+
+            // If refresh failed or no provider, reject with 401
+            if (kDebugMode) {
+              print('❌ Refresh failed or unavailable. Rejecting with 401.');
+            }
+
+            // Create a 401 error to trigger the onError handler
+            final error = DioException(
+              requestOptions: response.requestOptions,
+              response: Response(
+                requestOptions: response.requestOptions,
+                statusCode: 401,
+                statusMessage: 'Unauthorized - Session Expired',
+              ),
+              type: DioExceptionType.badResponse,
+              message: 'Session expired',
+            );
+
+            return handler.reject(error);
+          }
+
+          return handler.next(response);
         },
         onError: (error, handler) async {
           // Handle 401 Unauthorized - user needs to re-authenticate
@@ -247,12 +321,24 @@ class ApiClient {
 
       case DioExceptionType.badResponse:
         final statusCode = error.response?.statusCode;
-        final message =
-            error.response?.data?['error'] ??
-            error.response?.data?['message'] ??
-            'Server error occurred';
+        final data = error.response?.data;
+
+        String message = 'Server error occurred';
+
+        if (data is Map<String, dynamic>) {
+          message = data['error'] ?? data['message'] ?? message;
+        } else if (data is String) {
+          // If data is a string (e.g. HTML), use a generic message or truncate
+          if (data.length > 100) {
+            message = 'Server returned unexpected response format';
+          } else {
+            message = data;
+          }
+        }
 
         switch (statusCode) {
+          case 302:
+            return Exception('Session expired. Please login again.');
           case 400:
             return Exception('Bad request: $message');
           case 401:

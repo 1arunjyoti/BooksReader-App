@@ -18,4 +18,37 @@ class LibraryRepositoryImpl implements LibraryRepository {
       return Left(ServerFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, Book>> updateBook(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final book = await service.updateBook(id, data);
+      return Right(book);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> deleteBook(String id) async {
+    try {
+      await service.deleteBook(id);
+      return const Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> getPresignedUrl(String id) async {
+    try {
+      final url = await service.getPresignedUrl(id);
+      return Right(url);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

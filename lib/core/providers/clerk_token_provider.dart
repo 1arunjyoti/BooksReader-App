@@ -26,25 +26,12 @@ Future<void> updateClerkToken(WidgetRef ref, ClerkAuthState authState) async {
     );
   }
 
-  // If token is missing but we have a session, try to fetch it asynchronously
+  // If token is missing but we have a session, we rely on the session to update itself
+  // and trigger a rebuild. We don't manually call getToken() as it's not available
+  // or reliable in this context.
   if (token == null && authState.session != null) {
-    try {
-      if (kDebugMode) {
-        print('🔄 Fetching fresh token from session...');
-      }
-      // Use dynamic to bypass static analysis if method is not detected
-      final dynamic session = authState.session;
-      final tokenObj = await session.getToken();
-      token = tokenObj?.jwt;
-      if (kDebugMode) {
-        print(
-          '🔐 Clerk Token Update (Async): ${token != null ? "Found" : "Still Missing"}',
-        );
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('❌ Failed to fetch token: $e');
-      }
+    if (kDebugMode) {
+      print('⚠️ Token missing but session exists. Waiting for auto-update.');
     }
   }
 

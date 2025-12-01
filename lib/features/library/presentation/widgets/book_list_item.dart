@@ -1,15 +1,18 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../domain/entities/book.dart';
+import '../providers/library_provider.dart';
 import 'add_to_collection_dialog.dart';
 
-class BookListItem extends StatelessWidget {
+class BookListItem extends ConsumerWidget {
   final Book book;
 
   const BookListItem({super.key, required this.book});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       height: 100,
       decoration: BoxDecoration(
@@ -17,7 +20,7 @@ class BookListItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, 0.05),
+            color: const Color.fromRGBO(0, 0, 0, 0.05),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -97,7 +100,7 @@ class BookListItem extends StatelessWidget {
               ),
               offset: const Offset(0, 40),
               onSelected: (value) {
-                _handleMenuAction(context, value, book);
+                _handleMenuAction(context, ref, value, book);
               },
               itemBuilder: (context) => [
                 PopupMenuItem(
@@ -110,10 +113,7 @@ class BookListItem extends StatelessWidget {
                         color: Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(width: 12),
-                      const Text(
-                        'Download',
-                        style: TextStyle(fontSize: 14),
-                      ),
+                      const Text('Download', style: TextStyle(fontSize: 14)),
                     ],
                   ),
                 ),
@@ -177,29 +177,46 @@ class BookListItem extends StatelessWidget {
     );
   }
 
-  static void _handleMenuAction(
+  void _handleMenuAction(
     BuildContext context,
+    WidgetRef ref,
     String action,
     Book book,
-  ) {
+  ) async {
+    final notifier = ref.read(libraryProvider.notifier);
     switch (action) {
       case 'download':
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Downloading "${book.title}"...'),
-            duration: const Duration(seconds: 2),
-          ),
+          SnackBar(content: Text('Preparing download for "${book.title}"...')),
         );
-        // TODO: Implement download functionality
+        try {
+          final url = await notifier.getDownloadUrl(book.id);
+          if (url != null) {
+            final uri = Uri.parse(url);
+            if (await canLaunchUrl(uri)) {
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            } else {
+              throw 'Could not launch $url';
+            }
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Download failed: $e'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
         break;
       case 'mark_read':
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Marked "${book.title}" as read'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-        // TODO: Implement mark as read functionality
+        await notifier.updateBook(book.id, {'status': 'read'});
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Marked "${book.title}" as read')),
+          );
+        }
         break;
       case 'add_collection':
         showDialog(
@@ -209,12 +226,12 @@ class BookListItem extends StatelessWidget {
         );
         break;
       case 'delete':
-        _showDeleteConfirmation(context, book);
+        _showDeleteConfirmation(context, ref, book);
         break;
     }
   }
 
-  static void _showDeleteConfirmation(BuildContext context, Book book) {
+  void _showDeleteConfirmation(BuildContext context, WidgetRef ref, Book book) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -226,15 +243,25 @@ class BookListItem extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Deleted "${book.title}"'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-              // TODO: Implement delete functionality
+              try {
+                await ref.read(libraryProvider.notifier).deleteBook(book.id);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Deleted "${book.title}"')),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Delete failed: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),

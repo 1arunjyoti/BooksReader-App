@@ -91,13 +91,14 @@ class ReadingSessionTracker {
     // Only record sessions longer than 1 minute
     if (duration.inMinutes >= 1) {
       try {
-        // TODO: Implement server API call when endpoint is ready
-        // await _profileService.recordSession(
-        //   bookId: book.id,
-        //   duration: duration,
-        //   pagesRead: pagesRead,
-        //   date: _sessionStart!,
-        // );
+        if (_profileService != null) {
+          await _profileService.recordSession(
+            bookId: book.id,
+            duration: duration,
+            pagesRead: pagesRead,
+            date: _sessionStart!,
+          );
+        }
 
         if (kDebugMode) {
           print('✅ Session recorded successfully');

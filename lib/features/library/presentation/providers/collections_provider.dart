@@ -14,22 +14,26 @@ class CollectionsState {
   final List<Collection> collections;
   final bool isLoading;
   final String? error;
+  final bool isInitialized;
 
   const CollectionsState({
     this.collections = const [],
     this.isLoading = false,
     this.error,
+    this.isInitialized = false,
   });
 
   CollectionsState copyWith({
     List<Collection>? collections,
     bool? isLoading,
     String? error,
+    bool? isInitialized,
   }) {
     return CollectionsState(
       collections: collections ?? this.collections,
       isLoading: isLoading ?? this.isLoading,
       error: error,
+      isInitialized: isInitialized ?? this.isInitialized,
     );
   }
 }
@@ -41,8 +45,6 @@ class CollectionsNotifier extends Notifier<CollectionsState> {
   @override
   CollectionsState build() {
     _service = ref.watch(collectionsServiceProvider);
-    // Load collections on initialization
-    Future.microtask(() => loadCollections());
     return const CollectionsState(isLoading: true);
   }
 
@@ -51,7 +53,11 @@ class CollectionsNotifier extends Notifier<CollectionsState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final collections = await _service.getCollections();
-      state = state.copyWith(collections: collections, isLoading: false);
+      state = state.copyWith(
+        collections: collections,
+        isLoading: false,
+        isInitialized: true,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }

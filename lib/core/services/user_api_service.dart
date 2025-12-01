@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../network/api_client.dart';
+import '../../features/profile/data/models/user_profile_model.dart';
 
 /// User API Service
 /// Handles all user-related API operations including:
@@ -13,16 +14,16 @@ class UserApiService {
   UserApiService(this._apiClient);
 
   /// Update user name
-  /// 
+  ///
   /// Endpoint: POST /api/user/update-name
-  /// 
+  ///
   /// Request body:
   /// ```json
   /// {
   ///   "name": "John Doe"
   /// }
   /// ```
-  /// 
+  ///
   /// Success response:
   /// ```json
   /// {
@@ -53,17 +54,18 @@ class UserApiService {
         throw Exception(response.data['error'] ?? 'Failed to update name');
       }
     } on DioException catch (e) {
-      final errorMessage = e.response?.data['error'] ?? 
-                          e.response?.data['message'] ?? 
-                          'Failed to update name';
+      final errorMessage =
+          e.response?.data['error'] ??
+          e.response?.data['message'] ??
+          'Failed to update name';
       throw Exception(errorMessage);
     }
   }
 
   /// Change user email
-  /// 
+  ///
   /// Endpoint: POST /api/user/change-email
-  /// 
+  ///
   /// Request body:
   /// ```json
   /// {
@@ -71,7 +73,7 @@ class UserApiService {
   ///   "password": "currentpassword"
   /// }
   /// ```
-  /// 
+  ///
   /// Success response:
   /// ```json
   /// {
@@ -88,10 +90,7 @@ class UserApiService {
     try {
       final response = await _apiClient.post(
         '/user/change-email',
-        data: {
-          'newEmail': newEmail.trim(),
-          'password': password,
-        },
+        data: {'newEmail': newEmail.trim(), 'password': password},
       );
 
       if (response.statusCode == 200) {
@@ -106,17 +105,18 @@ class UserApiService {
         throw Exception(response.data['error'] ?? 'Failed to change email');
       }
     } on DioException catch (e) {
-      final errorMessage = e.response?.data['error'] ?? 
-                          e.response?.data['message'] ?? 
-                          'Failed to change email';
+      final errorMessage =
+          e.response?.data['error'] ??
+          e.response?.data['message'] ??
+          'Failed to change email';
       throw Exception(errorMessage);
     }
   }
 
   /// Change user password
-  /// 
+  ///
   /// Endpoint: POST /api/user/change-password
-  /// 
+  ///
   /// Request body:
   /// ```json
   /// {
@@ -124,7 +124,7 @@ class UserApiService {
   ///   "newPassword": "newpassword123"
   /// }
   /// ```
-  /// 
+  ///
   /// Success response:
   /// ```json
   /// {
@@ -138,37 +138,36 @@ class UserApiService {
     try {
       final response = await _apiClient.post(
         '/user/change-password',
-        data: {
-          'currentPassword': currentPassword,
-          'newPassword': newPassword,
-        },
+        data: {'currentPassword': currentPassword, 'newPassword': newPassword},
       );
 
       if (response.statusCode == 200) {
         return {
           'success': true,
-          'message': response.data['message'] ?? 'Password changed successfully',
+          'message':
+              response.data['message'] ?? 'Password changed successfully',
         };
       } else {
         throw Exception(response.data['error'] ?? 'Failed to change password');
       }
     } on DioException catch (e) {
-      final errorMessage = e.response?.data['error'] ?? 
-                          e.response?.data['message'] ?? 
-                          'Failed to change password';
+      final errorMessage =
+          e.response?.data['error'] ??
+          e.response?.data['message'] ??
+          'Failed to change password';
       throw Exception(errorMessage);
     }
   }
 
   /// Delete user account permanently
-  /// 
+  ///
   /// This will delete:
   /// - All user data from the database (books, bookmarks, highlights, etc.)
   /// - All user files from cloud storage
   /// - User account from Clerk
-  /// 
+  ///
   /// Endpoint: POST /api/user/delete
-  /// 
+  ///
   /// Request body:
   /// ```json
   /// {
@@ -176,7 +175,7 @@ class UserApiService {
   ///   "password": "userpassword"
   /// }
   /// ```
-  /// 
+  ///
   /// Success response:
   /// ```json
   /// {
@@ -200,10 +199,7 @@ class UserApiService {
     try {
       final response = await _apiClient.post(
         '/user/delete',
-        data: {
-          'email': email.trim(),
-          'password': password,
-        },
+        data: {'email': email.trim(), 'password': password},
       );
 
       if (response.statusCode == 200) {
@@ -216,20 +212,21 @@ class UserApiService {
         throw Exception(response.data['error'] ?? 'Failed to delete account');
       }
     } on DioException catch (e) {
-      final errorMessage = e.response?.data['error'] ?? 
-                          e.response?.data['message'] ?? 
-                          'Failed to delete account';
+      final errorMessage =
+          e.response?.data['error'] ??
+          e.response?.data['message'] ??
+          'Failed to delete account';
       throw Exception(errorMessage);
     }
   }
 
   /// Sync user profile from Clerk
-  /// 
+  ///
   /// This updates the database with the latest user data from Clerk
   /// (email, name, picture, etc.)
-  /// 
+  ///
   /// Endpoint: POST /api/user/sync
-  /// 
+  ///
   /// Success response:
   /// ```json
   /// {
@@ -257,45 +254,43 @@ class UserApiService {
         throw Exception(response.data['error'] ?? 'Failed to sync profile');
       }
     } on DioException catch (e) {
-      final errorMessage = e.response?.data['error'] ?? 
-                          e.response?.data['message'] ?? 
-                          'Failed to sync profile';
+      final errorMessage =
+          e.response?.data['error'] ??
+          e.response?.data['message'] ??
+          'Failed to sync profile';
       throw Exception(errorMessage);
     }
   }
 
   /// Get user profile
-  /// 
+  ///
   /// Endpoint: GET /api/user/profile
-  /// 
-  /// Success response:
-  /// ```json
-  /// {
-  ///   "id": "user_...",
-  ///   "email": "user@example.com",
-  ///   "name": "John Doe",
-  ///   "picture": "...",
-  ///   "nickname": "...",
-  ///   "createdAt": "2024-...",
-  ///   "updatedAt": "2024-..."
-  /// }
-  /// ```
-  Future<Map<String, dynamic>> getUserProfile() async {
+  Future<UserProfileModel> getUserProfile() async {
     try {
       final response = await _apiClient.get('/user/profile');
 
       if (response.statusCode == 200) {
-        return {
-          'success': true,
-          'user': response.data,
-        };
+        // The API returns { success: true, user: { ... } } or just { ... } depending on implementation
+        // Based on previous code it seemed to return { success: true, user: ... }
+        // Let's handle both cases or check the response structure from Client code
+        // Client code: const data = await response.json(); return data.user || null;
+        // So it returns { user: ... }
+
+        final data = response.data;
+        if (data is Map<String, dynamic> && data.containsKey('user')) {
+          return UserProfileModel.fromJson(data['user']);
+        } else {
+          // Fallback if it returns the user object directly
+          return UserProfileModel.fromJson(data);
+        }
       } else {
         throw Exception(response.data['error'] ?? 'Failed to get profile');
       }
     } on DioException catch (e) {
-      final errorMessage = e.response?.data['error'] ?? 
-                          e.response?.data['message'] ?? 
-                          'Failed to get profile';
+      final errorMessage =
+          e.response?.data['error'] ??
+          e.response?.data['message'] ??
+          'Failed to get profile';
       throw Exception(errorMessage);
     }
   }

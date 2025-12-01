@@ -11,12 +11,22 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     token: token,
     tokenProvider: () async {
       final authState = ref.read(clerkAuthStateProvider);
-      if (authState?.session != null) {
-        final dynamic session = authState!.session;
-        final tokenObj = await session.getToken();
-        return tokenObj?.jwt;
+      final session = authState?.session;
+
+      if (session != null) {
+        try {
+          // Force refresh the token
+          // Using dynamic to access getToken if it's not exposed in the type definition
+          // but available in the underlying JS object or implementation
+          final dynamic dynamicSession = session;
+          final token = await dynamicSession.getToken();
+          return token as String?;
+        } catch (e) {
+          print('⚠️ Failed to refresh token via session.getToken(): $e');
+        }
       }
-      return null;
+
+      return authState?.session?.lastActiveToken?.jwt;
     },
   );
 });

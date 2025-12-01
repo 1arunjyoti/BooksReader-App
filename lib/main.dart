@@ -6,10 +6,14 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'features/library/presentation/pages/library_page.dart';
 import 'features/library/presentation/pages/collections_page.dart';
+import 'features/library/presentation/pages/collection_details_page.dart';
+import 'features/library/domain/entities/collection.dart';
 import 'features/profile/presentation/pages/profile_page.dart';
 import 'features/profile/presentation/pages/analytics_page.dart';
 import 'features/profile/presentation/pages/goals_page.dart';
+import 'features/profile/presentation/pages/achievements_page.dart';
 import 'features/library/presentation/pages/reader_page.dart';
+import 'features/gutenberg/presentation/pages/gutenberg_page.dart';
 import 'features/auth/presentation/pages/auth_page.dart';
 import 'features/library/domain/entities/book.dart';
 import 'core/providers/clerk_token_provider.dart';
@@ -42,12 +46,27 @@ final _router = GoRouter(
       path: '/collections',
       builder: (context, state) => const CollectionsPage(),
     ),
+    GoRoute(
+      path: '/collection-details/:id',
+      builder: (context, state) {
+        final collectionId = state.pathParameters['id']!;
+        final collection = state.extra as Collection?;
+        return CollectionDetailsPage(
+          collectionId: collectionId,
+          collection: collection,
+        );
+      },
+    ),
     GoRoute(path: '/profile', builder: (context, state) => const ProfilePage()),
     GoRoute(
       path: '/analytics',
       builder: (context, state) => const AnalyticsPage(),
     ),
     GoRoute(path: '/goals', builder: (context, state) => const GoalsPage()),
+    GoRoute(
+      path: '/achievements',
+      builder: (context, state) => const AchievementsPage(),
+    ),
     GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsPage(),
@@ -58,6 +77,10 @@ final _router = GoRouter(
         final book = state.extra as Book;
         return ReaderPage(book: book);
       },
+    ),
+    GoRoute(
+      path: '/gutenberg',
+      builder: (context, state) => const GutenbergPage(),
     ),
   ],
 );

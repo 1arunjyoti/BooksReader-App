@@ -5,6 +5,8 @@ import 'package:clerk_flutter/clerk_flutter.dart';
 import '../../../../core/providers/clerk_auth_state_provider.dart';
 import '../../../../core/providers/user_api_service_provider.dart';
 import '../widgets/app_drawer.dart';
+import '../../data/models/user_profile_model.dart';
+import 'package:go_router/go_router.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
@@ -21,6 +23,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   bool _isLoading = false;
   bool _hasChanges = false;
+
+  UserProfileModel? _userProfile;
 
   @override
   void initState() {
@@ -39,8 +43,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     _loadUserData();
   }
 
-  void _loadUserData() {
-    // Load user data from Riverpod providers
+  Future<void> _loadUserData() async {
+    // Load basic user data from Riverpod providers
     final userName = ref.read(userNameProvider);
     final userEmail = ref.read(userEmailProvider);
 
@@ -53,6 +57,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       }
     }
     _emailController.text = userEmail;
+
+    // Fetch full profile for gamification data
+    try {
+      final userApiService = ref.read(userApiServiceProvider);
+      final profile = await userApiService.getUserProfile();
+      if (mounted) {
+        setState(() {
+          _userProfile = profile;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading user profile: $e');
+    }
   }
 
   void _onFieldChanged() {
@@ -671,6 +688,89 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ),
               ),
               const SizedBox(height: 32),
+
+              // Gamification Summary
+              if (_userProfile != null) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 32),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Theme.of(context).colorScheme.primary,
+                        Theme.of(context).colorScheme.tertiary,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: 0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => context.push('/achievements'),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.emoji_events,
+                                color: Colors.white,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Level ${_userProfile!.level ?? 1}',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  Text(
+                                    'View Achievements',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.8,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
 
               // Account Information Section
               Align(
